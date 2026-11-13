@@ -11,6 +11,56 @@
 } catch (e) {} })();
 </script>
 <script src="https://ge.lmathome.es/piel/latido.js?v=1" defer></script><!-- (5-nov-2026) el latido del trabajo por libre también dentro de la sesión -->
+<script>/* (13-nov-2026, Iago · «Qué suma v2», C1) «cada capítulo cuenta al llegar al 75 %»: la Sesión le dice al latido cuánto lleva hecho
+   (data-lm-progreso, 0–1, en <html> junto a data-lm-ejercicio; ge.lmathome.es/piel/latido.js lo manda a la campana cada 5 s).
+   Se mide por PLANOS alcanzados, cada uno con su peso (1 + frases + 3 si lleva interactivo), sobre el total de la sesión.
+   Solo cuenta avanzar de plano en plano: un salto del profe (#c=) hacia delante NO suma. Nunca baja (se guarda en este navegador,
+   lm_tra_vistos_sN) y llega a 1 al «Transportarnos al menú principal» (M.terminado). Solo LEE TR.motor y TR.motor.sesion(); no cambia
+   nada más. Quitarlo: borrar este bloque. */
+(function () {
+  var N = 0, K = '', R = null, W = null, listo = false, h = document.documentElement;
+  function lista(a) { return Array.isArray(a) ? a : []; }
+  function pesos(S) {
+    var w = [], pos = {};
+    lista(S.escenas).forEach(function (e, i) { lista(e.planos).forEach(function (p, k) {
+      pos[i + ':' + k] = w.length;
+      w.push(1 + lista(p.lineas).length + lista(p.despues).length + (p.inter ? 3 : 0));
+    }); });
+    var tot = w.reduce(function (a, x) { return a + x; }, 0), cum = [], c = 0;
+    w.forEach(function (x) { cum.push(c); c += x; });
+    return { w: w, pos: pos, cum: cum, tot: tot };
+  }
+  function guardar() { try { localStorage.setItem(K, JSON.stringify(R)); } catch (e) {} }
+  function tic() {
+    try {
+      var T = window.TR, M = T && T.motor; if (!M || !M.sesion) return;
+      var S = M.sesion(); if (!S || !S.escenas) return;
+      if (!listo) {
+        var m = /^sesion-(\d+)$/.exec(h.getAttribute('data-lm-ejercicio') || ''); if (!m) return;
+        N = +m[1]; K = 'lm_tra_vistos_s' + N; W = pesos(S); if (!W.tot) return;
+        try { R = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) { R = null; }
+        if (!R || typeof R !== 'object') R = { r: -1, f: 0 };
+        /* quien ya había avanzado antes de este bloque: su último plano empezado (el de «Seguir donde lo dejaste») cuenta */
+        if (R.r < 0 && T.progreso && T.progreso.donde) { var d = T.progreso.donde(), q = d && W.pos[d.e + ':' + d.k]; if (q != null) { R.r = q; guardar(); } }
+        listo = true;
+      }
+      var cambio = false;
+      if (M.terminado === true) { if (!R.f) { R.f = 1; cambio = true; } }
+      else if (T.arrancado && M.plano != null && M.actual) {
+        var e = M.actual(), pl = lista((S.escenas[e] || {}).planos), k = -1, j;
+        for (j = 0; j < pl.length; j++) if (pl[j].id === M.plano) { k = j; break; }
+        var g = k < 0 ? null : W.pos[e + ':' + k];
+        if (g != null && g > R.r && g <= R.r + 1) { R.r = g; cambio = true; }
+      }
+      if (cambio) guardar();
+      var v = R.f ? 1 : Math.min(.999, R.r < 0 ? 0 : W.cum[R.r] / W.tot);
+      var a = v.toFixed(3);
+      if (h.getAttribute('data-lm-progreso') !== a) h.setAttribute('data-lm-progreso', a);
+    } catch (e) {}
+  }
+  setInterval(tic, 1000);
+})();
+</script>
 <!-- (Iago 5-nov-2026) VOLUNTARIOS · solo con la cuenta Protester: el medallero de gp.lmathome.es abre el portal con «#c=<cuenta>»;
      se guarda en este navegador y se carga el seleccionador de https://gp.lmathome.es/voluntarios/. En hora de clase, al empezar la
      sesión sale «Seleccionar voluntario» con la estética de esta sesión (js/motor.js, arranca). A los alumnos no les hace nada.
